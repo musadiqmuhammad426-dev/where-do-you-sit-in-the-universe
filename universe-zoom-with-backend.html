@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scale: from a quark to the whole universe</title>
+<style>
+  :root{
+    --ink:#060a14; --bone:#ece7d8; --dim:#9aa3b5; --gold:#f2b84b; --blue:#6fa8ff;
+    --panel:rgba(10,15,28,.78);
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:var(--ink);color:var(--bone);font-family:var(--sans);overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  button,input{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+  /* Intro */
+  #intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+    padding:0 max(6vw,24px);background:radial-gradient(ellipse at 70% 40%,rgba(111,168,255,.14),transparent 60%),rgba(6,10,20,.55);
+    z-index:5;transition:opacity .9s ease,visibility .9s}
+  #intro.hide{opacity:0;visibility:hidden}
+  #bg3d{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:block}
+  #intro::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:linear-gradient(90deg,rgba(6,10,20,.78) 0%,rgba(6,10,20,.45) 40%,rgba(6,10,20,0) 75%)}
+  body.ur #intro::before{background:linear-gradient(270deg,rgba(6,10,20,.78) 0%,rgba(6,10,20,.45) 40%,rgba(6,10,20,0) 75%)}
+  #intro h1{font-family:var(--serif);font-weight:400;font-size:clamp(2.4rem,7vw,5.6rem);line-height:1.02;max-width:12em;letter-spacing:-.02em}
+  #intro p{margin-top:1.2rem;max-width:34em;color:var(--dim);line-height:1.6;font-size:1.05rem}
+  #intro form{margin-top:2rem;display:flex;gap:.7rem;flex-wrap:wrap;align-items:end}
+  label{display:flex;flex-direction:column;gap:.35rem;font-size:.85rem;color:var(--dim)}
+  input[type=date]{background:rgba(255,255,255,.06);border:1px solid rgba(236,231,216,.25);border-radius:6px;padding:.7rem .9rem;color-scheme:dark}
+  .btn{background:var(--gold);color:#1a1204;border:0;border-radius:6px;padding:.75rem 1.3rem;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--bone);border:1px solid rgba(236,231,216,.3)}
+  .btn:hover{filter:brightness(1.1)}
+
+  /* HUD */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 1s .4s}
+  #hud.on{opacity:1}
+  #hud>*{pointer-events:auto}
+  #info{position:absolute;left:max(4vw,16px);bottom:max(4vh,16px);width:min(26rem,calc(100vw - 100px));
+    background:var(--panel);backdrop-filter:blur(8px);border:1px solid rgba(236,231,216,.14);border-radius:10px;padding:1.2rem 1.3rem}
+  #scale{font-family:var(--serif);font-size:2.6rem;line-height:1;color:var(--gold)}
+  #scale small{font-size:1rem;color:var(--dim);margin-left:.3rem}
+  #name{font-family:var(--serif);font-size:1.5rem;margin-top:.6rem}
+  #desc{margin-top:.4rem;color:var(--dim);line-height:1.55;font-size:.95rem}
+  #you{margin-top:.8rem;padding-top:.8rem;border-top:1px solid rgba(236,231,216,.14);font-size:.92rem;line-height:1.5;color:var(--bone)}
+  #top{position:absolute;top:max(3vh,14px);left:max(4vw,16px);right:max(4vw,16px);display:flex;justify-content:space-between;align-items:center;gap:1rem}
+  #top b{font-family:var(--serif);font-weight:400;font-size:1.1rem}
+  #top .btns{display:flex;gap:.5rem}
+  #top .btn{padding:.5rem .9rem;font-size:.85rem}
+
+  /* Scale ruler */
+  #ruler{position:absolute;right:max(3vw,14px);top:18vh;bottom:18vh;width:46px}
+  #track{position:absolute;right:20px;top:0;bottom:0;width:2px;background:rgba(236,231,216,.2)}
+  #thumb{position:absolute;right:14px;width:14px;height:14px;border-radius:50%;background:var(--gold);transform:translateY(-50%);box-shadow:0 0 14px var(--gold)}
+  .tick{position:absolute;right:30px;transform:translateY(-50%);font-size:.7rem;color:var(--dim);white-space:nowrap;cursor:pointer;background:none;border:0;padding:2px 0}
+  .tick:hover,.tick.cur{color:var(--bone)}
+
+  /* Birthday card */
+  #card{position:absolute;right:max(3vw,14px);left:auto;top:70px;width:min(21rem,calc(100vw - 32px));background:var(--panel);backdrop-filter:blur(8px);
+    border:1px solid rgba(236,231,216,.14);border-radius:10px;padding:1.1rem 1.2rem;display:none;max-height:calc(100vh - 140px);overflow:auto;margin-right:50px}
+  #card.open{display:block}
+  #card h2{font-family:var(--serif);font-weight:400;font-size:1.3rem;margin-bottom:.6rem}
+  #card dl{display:grid;grid-template-columns:1fr;gap:.7rem}
+  #card dt{font-family:var(--serif);font-size:1.35rem;color:var(--gold)}
+  #card dd{font-size:.85rem;color:var(--dim);line-height:1.4}
+  #tint{position:fixed;inset:0;pointer-events:none;z-index:1;transition:background 1.5s}
+  #future{position:absolute;right:max(3vw,14px);top:70px;width:min(21rem,calc(100vw - 32px));margin-right:50px;background:var(--panel);backdrop-filter:blur(8px);
+    border:1px solid rgba(236,231,216,.14);border-radius:10px;padding:1.1rem 1.2rem;display:none}
+  #future.open{display:block}
+  #future h2{font-family:var(--serif);font-weight:400;font-size:1.3rem;margin-bottom:.8rem}
+  #fr{width:100%;accent-color:var(--gold)}
+  #fl{font-family:var(--serif);font-size:1.6rem;color:var(--gold);margin-top:.7rem}
+  #ft{margin-top:.4rem;line-height:1.5;font-size:.95rem}
+  #fp{margin-top:.6rem;color:var(--dim);font-size:.85rem;line-height:1.45}
+  #future{max-height:calc(100vh - 140px);overflow:auto}
+  .fb{margin-top:.8rem;padding:.55rem .75rem;border-left:3px solid;border-radius:0 6px 6px 0;background:rgba(255,255,255,.04);font-size:.9rem;line-height:1.5}
+  .fb b{display:block;font-family:var(--serif);font-weight:400;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.15rem}
+  #fprob{border-color:#ff7a6b}#fprob b{color:#ff7a6b}
+  #fsol{border-color:#7ddc9a}#fsol b{color:#7ddc9a}
+  #fnote{margin-top:.7rem;color:var(--dim);font-size:.78rem;line-height:1.4}
+  body.ur .fb{border-left:0;border-right:3px solid;border-radius:6px 0 0 6px}
+  body.ur{font-family:"Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif}
+  body.ur #info,body.ur #card,body.ur #future,body.ur #intro>*{direction:rtl;text-align:right}
+  body.ur #intro{align-items:flex-end}
+  @media(max-width:640px){#card,#future{margin-right:0;top:60px}#ruler{display:none}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  #ov{position:fixed;inset:0;z-index:9;display:none;background:var(--ink)}
+  #ov.open{display:block}
+  #ov iframe{width:100%;height:100%;border:0}
+  #ovx{position:absolute;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:10}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Zoomable view of the universe"></canvas>
+<div id="tint"></div>
+
+<section id="intro">
+  <canvas id="bg3d" aria-hidden="true"></canvas>
+  <h1 id="t1">Where do you sit in the universe?</h1>
+  <p id="t2">Start with the day you were born. Then zoom out from a single quark to the largest structures in the cosmos, 44 steps of ten, using your scroll wheel or finger.</p>
+  <form id="form">
+    <label><span id="t3">Your birthday</span>
+      <input type="date" id="bday" required max="" value="2000-01-01">
+    </label>
+    <button class="btn" id="go" type="submit">Begin the journey</button>
+    <button class="btn ghost" type="button" id="skip">Skip</button>
+    <button class="btn ghost" type="button" id="langI">اردو</button>
+  </form>
+</section>
+
+<div id="hud">
+  <div id="top">
+    <b id="ttl">Scale of the universe</b>
+    <div class="btns">
+      <button class="btn ghost" id="play">Auto zoom</button>
+      <button class="btn ghost" id="me">Your numbers</button>
+      <button class="btn ghost" id="fut">Future</button>
+      <button class="btn ghost" id="d3">3D</button>
+      <button class="btn ghost" id="lang">اردو</button>
+    </div>
+  </div>
+  <aside id="card" aria-live="polite"></aside>
+  <aside id="future"><h2 id="fh"></h2><input type="range" id="fr" min="0" max="7" step="1" value="0" aria-label="Time travel"><div id="fl"></div><p id="ft"></p><div class="fb" id="fprob"></div><div class="fb" id="fsol"></div><p id="fp"></p><p id="fnote"></p></aside>
+  <div id="ruler"><div id="track"></div><div id="thumb"></div></div>
+  <div id="info">
+    <div id="scale"></div>
+    <div id="name"></div>
+    <p id="desc"></p>
+    <p id="you"></p>
+  </div>
+</div>
+
+<script>
+/* ---------- Scale levels (exp = log10 of size in metres) ---------- */
+const LEVELS = [
+  {exp:-17, name:"Quarks",           kind:"quark",  desc:"Three quarks bound by gluons make a proton. Nothing smaller has been seen.", you:"Every proton in your body has 3 of them."},
+  {exp:-10, name:"An atom",          kind:"atom",   desc:"A tiny nucleus surrounded by a cloud of electrons. Mostly empty space.", you:"You contain about 7 octillion atoms (7 × 10²⁷)."},
+  {exp:-8,  name:"DNA",              kind:"dna",    desc:"Two strands twisted into a double helix, about 2 nanometres wide.", you:"Your DNA, uncoiled, would stretch roughly twice across the Solar System."},
+  {exp:-5,  name:"A living cell",    kind:"cell",   desc:"A membrane, a nucleus and a crowd of tiny machines.", you:"You are around 30 trillion human cells."},
+  {exp:0,   name:"A human",          kind:"human",  desc:"About one to two metres tall. The scale we use to measure everything else.", you:"This is you, at the middle of the whole scale."},
+  {exp:4,   name:"A city",           kind:"city",   desc:"Tens of kilometres across, seen from a high-flying aircraft.", you:"Your city is a few pixels here."},
+  {exp:7,   name:"Planet Earth",     kind:"earth",  desc:"12,742 km across. Every human who ever lived stayed on this surface.", you:"You ride Earth around the Sun at about 30 km each second."},
+  {exp:13,  name:"The Solar System", kind:"solar",  desc:"The Sun, eight planets and billions of small bodies. Light takes about 11 hours to cross it.", you:"Voyager 1 left it after more than 40 years of flight."},
+  {exp:17,  name:"Nearby stars",     kind:"stars",  desc:"The closest star, Proxima Centauri, is 4.2 light-years away. That is 40 trillion km.", you:"You are looking at a few light-years of neighbourhood."},
+  {exp:21,  name:"The Milky Way",    kind:"galaxy", desc:"100 to 400 billion stars spread across about 100,000 light-years.", you:"The Sun is in a quiet spiral arm, about 26,000 light-years from the centre."},
+  {exp:24,  name:"The cosmic web",   kind:"web",    desc:"Galaxies gather in filaments and clusters around giant empty voids.", you:"Our galaxy is one speck on one thread."},
+  {exp:26,  name:"Observable universe", kind:"cosmos", desc:"About 93 billion light-years across. Beyond this, light has not had time to reach us.", you:"All of the data we could ever collect lives inside this sphere."}
+];
+const MIN = -18, MAX = 26.7;
+let cur = MIN, target = MIN, auto = false, bday = null;
+
+/* ---------- Helpers ---------- */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H, R, DPR;
+function resize(){ DPR = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); R = Math.min(W,H)*0.26; }
+addEventListener('resize', resize); resize();
+
+function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed>>>15, 1|seed);
+  t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14) >>> 0) / 4294967296; } }
+const TAU = Math.PI*2;
+function glow(x,y,r,c,a=1){ const g = ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,c); g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.globalAlpha *= a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill(); ctx.globalAlpha /= a; }
+
+/* Background stars (parallax with zoom) */
+const BG = Array.from({length:160}, (_,i)=>{ const r = rng(i+7); return {x:r(), y:r(), s:r()*1.4+.3, p:r()} });
+
+
+/* ---------- Shared: nebula backdrop + procedural Earth (also injected into the 3D page) ---------- */
+function makeNebula(w,h,seed,wrap){
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); let q=seed;
+  const r=()=>{ q=(q*16807)%2147483647; return (q-1)/2147483646; };
+  const band=u=>wrap? h*(.5+.17*Math.sin(u*6.283)) : h*(.85-.7*u);
+  x.fillStyle='#03050d'; x.fillRect(0,0,w,h); x.globalCompositeOperation='lighter';
+  const blob=(bx,by,rad,col,a)=>(wrap?[-w,0,w]:[0]).forEach(o=>{ const g=x.createRadialGradient(bx+o,by,0,bx+o,by,rad);
+    g.addColorStop(0,'rgba('+col+','+a+')'); g.addColorStop(1,'rgba('+col+',0)'); x.fillStyle=g; x.fillRect(bx+o-rad,by-rad,rad*2,rad*2); });
+  const pal=['90,60,200','40,110,220','200,70,150','40,170,170','255,150,80'];
+  for(let i=0;i<300;i++){ const u=r(); blob(u*w,band(u)+(r()+r()-1)*h*.16,h*(.07+r()*.18),pal[(r()*r()*5)|0],.04+r()*.06); }
+  for(let i=0;i<120;i++){ const u=r(); blob(u*w,band(u)+(r()-.5)*h*.1,h*(.04+r()*.07),'255,215,160',.05); }
+  x.globalCompositeOperation='source-over';
+  for(let i=0;i<50;i++){ const u=r(); blob(u*w,band(u)+(r()-.5)*h*.12,h*(.03+r()*.06),'2,4,10',.3); }
+  x.globalCompositeOperation='lighter';
+  for(let i=0;i<w*h/600;i++){ const u=r(), by=r()<.6?band(u)+(r()+r()-1)*h*.2:r()*h, v=.3+r()*.7; x.fillStyle='rgba('+(r()<.3?'255,220,180':'200,220,255')+','+v+')'; x.fillRect(u*w,by,r()<.1?2:1,r()<.1?2:1); }
+  for(let i=0;i<25;i++) blob(r()*w,r()*h,5+r()*8,'255,255,255',.7);
+  return c;
+}
+function makeEarth(w,h){
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
+  const P=(o,i)=>[(o[i]+180)/360*w,(90-o[i+1])/180*h];
+  const L=[ // simplified outlines, [lon,lat,...]
+   [-168,65,-160,70,-141,70,-125,70,-110,69,-95,68,-90,64,-94,60,-92,57,-85,55,-82,52,-79,52,-77,57,-78,62,-72,62,-65,60,-62,57,-56,52,-60,47,-66,44,-70,42,-74,40,-76,35,-81,31,-80,26,-82,27,-85,30,-90,29,-94,29,-97,26,-97,21,-92,19,-90,21,-87,21,-88,16,-83,15,-83,10,-79,9,-80,8,-84,9,-86,12,-92,14,-96,16,-105,20,-109,25,-113,31,-117,32,-121,35,-124,40,-124,46,-123,49,-130,55,-135,58,-145,60,-152,59,-158,57,-165,55,-160,59,-165,62],
+   [-73,78,-60,82,-30,83,-20,80,-20,72,-24,69,-40,65,-44,60,-50,62,-54,67,-58,75],
+   [-77,8,-72,12,-64,10,-60,8,-52,5,-50,0,-44,-2,-35,-5,-39,-14,-41,-22,-48,-26,-54,-34,-58,-38,-62,-40,-65,-45,-68,-50,-69,-54,-72,-52,-75,-47,-73,-40,-71,-30,-70,-18,-76,-14,-81,-5,-80,0,-78,3],
+   [-9,43,-9,37,-5,36,0,38,3,43,8,44,12,42,16,38,18,40,13,45,19,42,24,38,26,41,29,41,27,37,36,36,35,32,34,28,38,22,43,13,52,16,59,22,56,26,51,24,50,27,48,30,56,27,62,25,67,24,72,21,73,16,77,8,80,13,80,16,87,21,92,22,94,17,98,16,98,8,101,3,104,1,103,10,107,11,109,13,106,20,110,21,117,24,122,30,121,37,118,39,122,40,126,37,129,35,130,42,135,44,140,50,141,53,137,55,143,59,150,59,156,51,160,54,163,60,170,60,180,65,180,69,170,70,160,70,150,71,140,72,130,72,115,74,105,77,100,77,90,75,80,73,70,73,68,68,60,69,45,68,40,66,33,69,28,71,20,70,15,68,10,64,5,61,5,59,8,58,10,59,12,56,8,54,4,52,2,51,-2,48,-4,48,-1,46,-2,43],
+   [-6,36,10,37,11,33,20,31,32,31,35,28,38,18,43,12,51,12,48,5,41,-2,40,-10,35,-20,33,-26,28,-33,20,-35,18,-32,12,-17,13,-8,9,-1,9,4,4,6,-4,5,-8,4,-13,8,-17,14,-17,21,-13,27,-10,30],
+   [114,-22,122,-18,130,-12,136,-12,137,-16,142,-11,146,-19,153,-26,151,-34,146,-39,141,-38,135,-34,130,-32,116,-35,114,-28],
+   [-180,-70,-150,-76,-120,-72,-90,-74,-60,-66,-30,-72,0,-70,30,-68,60,-67,90,-66,120,-67,150,-70,180,-70,180,-90,-180,-90],
+   [-5,50,1,51,2,53,-2,57,-5,58,-6,56,-3,54,-5,52],[-10,52,-6,52,-6,55,-10,54],[130,31,135,34,141,36,142,40,140,41,137,37,132,35],
+   [95,5,104,-4,106,-6,98,0],[109,1,117,7,119,1,116,-4,110,-3],[106,-6,114,-8,106,-7],[131,-1,141,-3,150,-10,141,-9,135,-4],
+   [44,-25,50,-15,49,-12,44,-17],[172,-35,178,-38,174,-41,171,-44,167,-46,173,-41],[-24,65,-14,66,-14,64,-22,63],[-85,22,-74,20,-78,22]];
+  const path=()=>{ x.beginPath(); L.forEach(o=>{ for(let i=0;i<o.length;i+=2){ const p=P(o,i); i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]); } x.closePath(); }); };
+  const og=x.createLinearGradient(0,0,0,h); og.addColorStop(0,'#1d5a9c'); og.addColorStop(.5,'#0a3672'); og.addColorStop(1,'#1d5a9c'); x.fillStyle=og; x.fillRect(0,0,w,h);
+  x.save(); x.shadowColor='rgba(100,210,235,.9)'; x.shadowBlur=w*.012; x.fillStyle='#3f8f4e'; path(); x.fill(); x.restore();
+  x.save(); path(); x.clip();
+  const lg=x.createLinearGradient(0,0,0,h); [[0,'#e4edf2'],[.1,'#7c8b6a'],[.28,'#3f7a45'],[.45,'#2f8a3f'],[.58,'#3d8a40'],[.72,'#6a8f48'],[.82,'#9a9a80'],[.9,'#f3f6f8']].forEach(a=>lg.addColorStop(a[0],a[1])); x.fillStyle=lg; x.fillRect(0,0,w,h);
+  const d=(lon,lat,rad,col)=>{ const p=P([lon,lat],0), rr=rad/360*w, g=x.createRadialGradient(p[0],p[1],0,p[0],p[1],rr); g.addColorStop(0,col); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(p[0]-rr,p[1]-rr,rr*2,rr*2); };
+  [[15,23,22],[45,24,12],[135,-25,14],[105,42,12],[-110,35,9],[22,-24,8]].forEach(a=>d(a[0],a[1],a[2],'rgba(224,190,120,.9)'));
+  d(-40,72,16,'rgba(246,250,255,.95)'); [[85,32,10],[-72,-20,8],[-112,45,7]].forEach(a=>d(a[0],a[1],a[2],'rgba(120,100,80,.55)'));
+  for(let i=0;i<5000;i++){ x.fillStyle=Math.random()<.5?'rgba(0,0,0,.07)':'rgba(255,255,255,.05)'; x.fillRect(Math.random()*w,Math.random()*h,2,2); }
+  x.restore();
+  const pg=x.createLinearGradient(0,0,0,h*.07); pg.addColorStop(0,'rgba(236,246,255,.95)'); pg.addColorStop(1,'rgba(236,246,255,0)'); x.fillStyle=pg; x.fillRect(0,0,w,h*.07);
+  return c;
+}
+function makeClouds(w,h){
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
+  for(let i=0;i<260;i++){ const bx=Math.random()*w, by=h*(.12+Math.random()*.76), rad=w*(.015+Math.random()*.04);
+    [-w,0,w].forEach(o=>{ x.save(); x.translate(bx+o,by); x.scale(2.2,1); const g=x.createRadialGradient(0,0,0,0,0,rad); g.addColorStop(0,'rgba(255,255,255,'+(.15+Math.random()*.2)+')'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(-rad,-rad,rad*2,rad*2); x.restore(); }); }
+  return c;
+}
+const SHARED=[makeNebula,makeEarth,makeClouds].map(f=>f.toString()).join('\n');
+
+/* Background picture. To use a real astronomy photo instead, set BG_PHOTO_URL to an image address. */
+const BG_PHOTO_URL=''; let bgPhoto=null;
+if(BG_PHOTO_URL){ const im=new Image(); im.onload=()=>bgPhoto=im; im.src=BG_PHOTO_URL; }
+const BGIMG=makeNebula(1600,900,7,false);
+function drawBG(){ const b=bgPhoto||BGIMG, iw=b.naturalWidth||b.width, ih=b.naturalHeight||b.height, k=Math.max(W/iw,H/ih)*1.12, dw=iw*k, dh=ih*k, u=(cur-MIN)/(MAX-MIN)-.5;
+  ctx.globalAlpha=.85; ctx.drawImage(b,(W-dw)/2-u*(dw-W),(H-dh)/2-u*(dh-H)*.6,dw,dh); ctx.globalAlpha=1; }
+
+/* Rotating, shaded globe (orthographic projection of the Earth texture, 23.4 degree tilt) */
+const GS=300, GW=1024, GH=512; let GP=null, GTEX=null, GT=-1;
+const EC=document.createElement('canvas'); EC.width=EC.height=GS; const ECx=EC.getContext('2d'), EI=ECx.createImageData(GS,GS);
+function initGlobe(){
+  const e=makeEarth(GW,GH), ex=e.getContext('2d'); ex.drawImage(makeClouds(GW,GH),0,0); GTEX=ex.getImageData(0,0,GW,GH).data;
+  const N=GS*GS; GP={ok:new Uint8Array(N),lon:new Float32Array(N),row:new Uint16Array(N),sh:new Float32Array(N),rim:new Float32Array(N)};
+  const ct=Math.cos(.41), st=Math.sin(.41), ln=Math.hypot(-.55,.45,.7);
+  for(let j=0;j<GS;j++)for(let i=0;i<GS;i++){ const nx=(i+.5)/GS*2-1, ny=1-(j+.5)/GS*2, r2=nx*nx+ny*ny, k=j*GS+i; if(r2>=1) continue;
+    const nz=Math.sqrt(1-r2), gx=nx*ct+ny*st, gy=-nx*st+ny*ct; GP.ok[k]=1; GP.lon[k]=Math.atan2(gx,nz);
+    GP.row[k]=Math.max(0,Math.min(GH-1,Math.floor((.5-Math.asin(gy)/Math.PI)*GH))); GP.sh[k]=Math.max(0,(-.55*nx+.45*ny+.7*nz)/ln); GP.rim[k]=Math.pow(1-nz,3); }
+}
+function drawGlobe(t,R){
+  if(!GP) initGlobe();
+  if(t!==GT){ GT=t; const lon0=-t*.12, d=EI.data;
+    for(let k=0;k<GS*GS;k++){ const o=k*4; if(!GP.ok[k]){ d[o+3]=0; continue; }
+      let u=(GP.lon[k]+lon0)/TAU+.5; u-=Math.floor(u); const ti=(GP.row[k]*GW+((u*GW)|0))*4, s=.1+.95*GP.sh[k], m=GP.rim[k];
+      d[o]=Math.min(255,GTEX[ti]*s+m*60); d[o+1]=Math.min(255,GTEX[ti+1]*s+m*100); d[o+2]=Math.min(255,GTEX[ti+2]*s+m*160); d[o+3]=255; }
+    ECx.putImageData(EI,0,0); }
+  const g=ctx.createRadialGradient(0,0,R*.97,0,0,R*1.16); g.addColorStop(0,'rgba(120,180,255,.55)'); g.addColorStop(1,'rgba(120,180,255,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,R*1.16,0,TAU); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(0,0,R,0,TAU); ctx.clip(); ctx.drawImage(EC,-R,-R,R*2,R*2); ctx.restore();
+}
+
+/* Precomputed shapes */
+const rGal = rng(11), GAL = [];
+for(let i=0;i<1800;i++){ const arm = i%3, r = Math.pow(rGal(),.6), a = r*5.5 + arm*TAU/3 + (rGal()-.5)*.5/(r+.2);
+  GAL.push({r,a,s:rGal()*1.5+.3,c:rGal()}); }
+const rWeb = rng(23), WEB = Array.from({length:90}, ()=>({x:(rWeb()-.5)*2.4, y:(rWeb()-.5)*2.4, s:rWeb()*2+.6}));
+const rStar = rng(5), STARS = Array.from({length:70}, ()=>({x:(rStar()-.5)*2.6, y:(rStar()-.5)*2.6, s:rStar()*3+1, c:rStar()}));
+const rCity = rng(31), CITY = Array.from({length:150}, ()=>({x:(rCity()-.5)*2.2, y:(rCity()-.5)*2.2, w:rCity()*.1+.03, h:rCity()*.1+.03, l:rCity()}));
+const rCell = rng(41), CELL = Array.from({length:22}, ()=>({a:rCell()*TAU, d:rCell()*.7, r:rCell()*.07+.025, c:rCell()}));
+
+/* ---------- Drawing each scale ---------- */
+const DRAW = {
+  quark(t){ const cols=['#ff6b6b','#6bd6ff','#7dff9a'];
+    for(let i=0;i<3;i++){ const a=t*.8+i*TAU/3, x=Math.cos(a)*.38*R, y=Math.sin(a)*.38*R;
+      ctx.strokeStyle='rgba(236,231,216,.35)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(x,y); ctx.stroke();
+      glow(x,y,.5*R,cols[i],.8); ctx.fillStyle=cols[i]; ctx.beginPath(); ctx.arc(x,y,.13*R,0,TAU); ctx.fill(); } },
+  atom(t){ glow(0,0,.35*R,'rgba(242,184,75,.9)');
+    for(let i=0;i<5;i++){ ctx.fillStyle=i%2?'#ff8a8a':'#f2b84b'; ctx.beginPath(); ctx.arc(Math.cos(i*2)*.05*R,Math.sin(i*2.7)*.05*R,.05*R,0,TAU); ctx.fill(); }
+    for(let k=0;k<3;k++){ ctx.save(); ctx.rotate(k*TAU/3); ctx.strokeStyle='rgba(111,168,255,.5)'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.ellipse(0,0,R*1.1,R*.4,0,0,TAU); ctx.stroke();
+      const a=t*(1.5+k*.4); ctx.fillStyle='#6fa8ff'; ctx.beginPath(); ctx.arc(Math.cos(a)*R*1.1,Math.sin(a)*R*.4,.06*R,0,TAU); ctx.fill(); ctx.restore(); } },
+  dna(t){ const n=26, L=R*3; for(let i=0;i<n;i++){ const u=i/(n-1), x=(u-.5)*L, ph=u*9+t*1.2, y1=Math.sin(ph)*R*.45, y2=-y1;
+      ctx.strokeStyle='rgba(236,231,216,.3)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,y1); ctx.lineTo(x,y2); ctx.stroke();
+      ctx.fillStyle=Math.cos(ph)>0?'#f2b84b':'#9fc5ff'; ctx.beginPath(); ctx.arc(x,y1,R*.06*(1.1+Math.cos(ph)*.4),0,TAU); ctx.fill();
+      ctx.fillStyle=Math.cos(ph)>0?'#9fc5ff':'#f2b84b'; ctx.beginPath(); ctx.arc(x,y2,R*.06*(1.1-Math.cos(ph)*.4),0,TAU); ctx.fill(); } },
+  cell(t){ const g=ctx.createRadialGradient(0,0,R*.2,0,0,R*1.25); g.addColorStop(0,'rgba(120,200,170,.25)'); g.addColorStop(1,'rgba(120,200,170,.08)');
+    ctx.fillStyle=g; ctx.strokeStyle='rgba(150,230,200,.7)'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(0,0,R*1.25,R*1.05,0,0,TAU); ctx.fill(); ctx.stroke();
+    glow(0,0,R*.5,'rgba(111,168,255,.8)'); ctx.fillStyle='#4f78c9'; ctx.beginPath(); ctx.arc(0,0,R*.3,0,TAU); ctx.fill();
+    CELL.forEach(o=>{ const a=o.a+t*.1, x=Math.cos(a)*o.d*R*1.1+Math.sin(t+o.a)*4, y=Math.sin(a)*o.d*R*.9; ctx.fillStyle=o.c>.5?'#f2b84b':'#e58bb0';
+      ctx.beginPath(); ctx.ellipse(x,y,o.r*R*1.5,o.r*R,a,0,TAU); ctx.fill(); }); },
+  human(t){ ctx.strokeStyle='#ece7d8'; ctx.fillStyle='#ece7d8'; ctx.lineWidth=R*.1; ctx.lineCap='round';
+    ctx.beginPath(); ctx.arc(0,-R*.85,R*.2,0,TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0,-R*.6); ctx.lineTo(0,R*.25); ctx.moveTo(-R*.4,-R*.35); ctx.lineTo(0,-R*.5); ctx.lineTo(R*.4,-R*.35);
+    ctx.moveTo(0,R*.25); ctx.lineTo(-R*.25,R*.95); ctx.moveTo(0,R*.25); ctx.lineTo(R*.25,R*.95); ctx.stroke(); },
+  city(t){ CITY.forEach(b=>{ ctx.fillStyle=b.l>.7?'rgba(242,184,75,.8)':'rgba(111,168,255,'+(.25+b.l*.4)+')';
+      ctx.fillRect(b.x*R,b.y*R,b.w*R,b.h*R); }); ctx.strokeStyle='rgba(236,231,216,.25)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(-R*1.4,R*.1); ctx.bezierCurveTo(-R*.3,-R*.2,R*.3,R*.4,R*1.4,0); ctx.stroke(); },
+  earth(t){ glow(0,0,R*1.5,'rgba(111,168,255,.4)'); drawGlobe(t,R); },
+  solar(t){ glow(0,0,R*.5,'rgba(255,200,90,.9)'); ctx.fillStyle='#ffd27a'; ctx.beginPath(); ctx.arc(0,0,R*.14,0,TAU); ctx.fill();
+    [[.3,.03,'#b8b0a5',2.5],[.45,.045,'#e9c48a',1.9],[.62,.05,'#4f8cff',1.5],[.8,.04,'#d1623a',1.2],[1.1,.1,'#e0b98a',.7],[1.4,.085,'#ead9a6',.5],[1.7,.06,'#8fd7e0',.35],[2,.06,'#4560d0',.25]]
+    .forEach(([d,s,c,sp],i)=>{ ctx.strokeStyle='rgba(236,231,216,.18)'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(0,0,d*R,0,TAU); ctx.stroke();
+      const a=t*sp*.3+i*1.3; ctx.fillStyle=c; ctx.beginPath(); ctx.arc(Math.cos(a)*d*R,Math.sin(a)*d*R,s*R,0,TAU); ctx.fill(); }); },
+  stars(t){ STARS.forEach(s=>{ const col=s.c>.6?'#ffd9a0':s.c>.3?'#ffffff':'#a8c8ff'; glow(s.x*R,s.y*R,s.s*R*.07,col,.9); ctx.fillStyle=col; ctx.beginPath(); ctx.arc(s.x*R,s.y*R,s.s*1.2,0,TAU); ctx.fill(); });
+    ctx.fillStyle='#ffd27a'; ctx.beginPath(); ctx.arc(0,0,5,0,TAU); ctx.fill(); ctx.fillStyle='#ece7d8'; ctx.font='13px '+getComputedStyle(document.body).fontFamily; ctx.fillText('Sun',10,4); },
+  galaxy(t){ ctx.save(); ctx.rotate(t*.03); ctx.scale(1,.62); glow(0,0,R*.6,'rgba(255,220,150,.9)');
+    GAL.forEach(p=>{ const a=p.a, x=Math.cos(a)*p.r*R*1.9, y=Math.sin(a)*p.r*R*1.9; ctx.fillStyle=p.c>.7?'rgba(255,230,180,.85)':'rgba(150,190,255,.8)'; ctx.fillRect(x,y,p.s*1.3,p.s*1.3); }); ctx.restore(); },
+  web(t){ ctx.lineWidth=1; for(let i=0;i<WEB.length;i++)for(let j=i+1;j<WEB.length;j++){ const a=WEB[i], b=WEB[j], d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<.5){ ctx.strokeStyle='rgba(111,168,255,'+(.35*(1-d/.5))+')'; ctx.beginPath(); ctx.moveTo(a.x*R,a.y*R); ctx.lineTo(b.x*R,b.y*R); ctx.stroke(); } }
+    WEB.forEach(n=>{ glow(n.x*R,n.y*R,n.s*R*.06,'rgba(242,184,75,.8)'); ctx.fillStyle='#ffe3a6'; ctx.beginPath(); ctx.arc(n.x*R,n.y*R,n.s,0,TAU); ctx.fill(); }); },
+  cosmos(t){ ctx.strokeStyle='rgba(242,184,75,.55)'; ctx.setLineDash([4,8]); ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,0,R*1.6,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+    glow(0,0,R*1.7,'rgba(111,168,255,.25)'); WEB.forEach(n=>{ ctx.fillStyle='rgba(255,230,180,.8)'; ctx.fillRect(n.x*R*.65,n.y*R*.65,1.5,1.5); });
+    ctx.fillStyle='#ffd27a'; ctx.beginPath(); ctx.arc(0,0,3,0,TAU); ctx.fill(); ctx.fillStyle='#ece7d8'; ctx.font='13px '+getComputedStyle(document.body).fontFamily; ctx.fillText('You are here',10,4); }
+};
+
+/* ---------- Render loop ---------- */
+function frame(ms){
+  const t = ms/1000;
+  if(auto){ target = Math.min(MAX, target + .028); if(target>=MAX) auto=false, playBtn.textContent=T('play'); }
+  cur += (target-cur)*.09;
+  ctx.clearRect(0,0,W,H); drawBG();
+  BG.forEach(s=>{ ctx.globalAlpha=.25+s.p*.5; ctx.fillStyle='#fff'; ctx.fillRect(((s.x*W + cur*8*s.p)%W+W)%W, s.y*H, s.s, s.s); }); ctx.globalAlpha=1;
+
+  let best = LEVELS[0], bd = 99;
+  LEVELS.forEach(L=>{ const d = cur - L.exp, ad = Math.abs(d); if(ad<bd){bd=ad;best=L;}
+    if(ad>1.7) return;
+    const f = Math.pow(10, -d*.62), a = Math.max(0, Math.min(1, 1.15 - ad/1.4));
+    ctx.save(); ctx.translate(W/2, H/2-H*.02); ctx.scale(f,f); ctx.globalAlpha = a; ctx.lineWidth = 1/f; DRAW[L.kind](t); ctx.restore(); });
+  ctx.globalAlpha = 1;
+  updateHUD(best); requestAnimationFrame(frame);
+}
+
+/* ---------- HUD ---------- */
+const $ = id => document.getElementById(id);
+const sup = n => String(n).replace(/-/g,'⁻').replace(/\d/g, d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+let lastName = '';
+function sizeText(e){ const v = Math.round(e*10)/10; return '10'+sup(Math.round(v))+' m'; }
+function updateHUD(L){
+  $('scale').innerHTML = '10<sup style="font-size:.5em">'+Math.round(cur)+'</sup><small>'+T('metres')+'</small>';
+  const X = tr(L); if(L.name+lang !== lastName){ lastName = L.name+lang; $('name').textContent = X.name; $('desc').textContent = X.desc;
+    $('you').textContent = X.you; document.querySelectorAll('.tick').forEach(t=>t.classList.toggle('cur', t.dataset.n===L.name)); }
+  const u = (cur-MIN)/(MAX-MIN); $('thumb').style.top = (u*100)+'%';
+}
+const ruler = $('ruler');
+LEVELS.forEach(L=>{ const b = document.createElement('button'); b.className='tick'; b.textContent=L.name; b.dataset.n=L.name;
+  b.style.top = ((L.exp-MIN)/(MAX-MIN)*100)+'%'; b.onclick = ()=>{ auto=false; target=L.exp; }; ruler.appendChild(b); });
+
+/* ---------- Input ---------- */
+addEventListener('wheel', e=>{ if(!$('intro').classList.contains('hide')) return; auto=false; target = Math.max(MIN, Math.min(MAX, target + e.deltaY*.0035)); }, {passive:true});
+let ty=null; addEventListener('touchstart', e=>{ ty = e.touches[0].clientY; }, {passive:true});
+addEventListener('touchmove', e=>{ if(ty===null) return; const y=e.touches[0].clientY; auto=false; target = Math.max(MIN, Math.min(MAX, target + (ty-y)*.03)); ty=y; }, {passive:true});
+addEventListener('keydown', e=>{ if(e.key==='ArrowDown'||e.key==='ArrowRight'||e.key==='+') target=Math.min(MAX,target+.6);
+  if(e.key==='ArrowUp'||e.key==='ArrowLeft'||e.key==='-') target=Math.max(MIN,target-.6); });
+const playBtn = $('play');
+playBtn.onclick = ()=>{ auto=!auto; if(target>=MAX-.1) target=MIN; playBtn.textContent = auto?T('pause'):T('play'); };
+
+/* ---------- Language ---------- */
+let lang = 'en';
+const S = {
+ en:{h1:"Where do you sit in the universe?",p:"Start with the day you were born. Then zoom out from a quark to the largest structures in the cosmos, using your scroll wheel or finger.",bd:"Your birthday",go:"Begin the journey",skip:"Skip",ttl:"Scale of the universe",play:"Auto zoom",pause:"Pause",me:"Your numbers",fut:"Future",other:"اردو",metres:"metres",numbers:"Your numbers",save:"Save as image",noB:"Enter your birthday on the first screen to see them.",futT:"Travel into the future",prob:"Problem",sol:"Solution",fnote:"These are ideas people are trying. Nobody can promise they will work.",shareTitle:"My place in the universe",shareFoot:"Scale of the universe",
+   fp:a=>"Your age then: "+Math.round(a)+". Light has travelled "+Math.round(a)+" light-years since your birth.",
+   moon:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],
+   ly:" light-years",km:" km",u:['billion','million'],
+   r:["Light has travelled this far since you were born.","How far Earth has carried you around the Sun.","Times your heart has beaten, at 72 per minute.","Your share of the age of the universe (13.8 billion years).",d=>"The Moon on your birthday, day "+d+" of its cycle."]},
+ ur:{h1:"آپ کائنات میں کہاں ہیں؟",p:"اپنی پیدائش کے دن سے شروع کریں۔ پھر اسکرول سے ایک کوارک سے لے کر کائنات کی سب سے بڑی ساخت تک زوم آؤٹ کریں۔",bd:"آپ کی تاریخِ پیدائش",go:"سفر شروع کریں",skip:"چھوڑیں",ttl:"کائنات کا پیمانہ",play:"خودکار زوم",pause:"رکیں",me:"آپ کے اعداد",fut:"مستقبل",other:"English",metres:"میٹر",numbers:"آپ کے اعداد",save:"تصویر محفوظ کریں",noB:"اعداد دیکھنے کے لیے پہلی اسکرین پر اپنی تاریخِ پیدائش لکھیں۔",futT:"مستقبل کا سفر",prob:"مسئلہ",sol:"حل",fnote:"یہ وہ خیالات ہیں جن پر لوگ کام کر رہے ہیں۔ کوئی نہیں کہہ سکتا کہ یہ ضرور کامیاب ہوں گے۔",shareTitle:"کائنات میں میرا مقام",shareFoot:"کائنات کا پیمانہ",
+   fp:a=>"اس وقت آپ کی عمر: "+Math.round(a)+" سال۔ آپ کی پیدائش کے بعد روشنی "+Math.round(a)+" نوری سال چل چکی ہوگی۔",
+   moon:['نیا چاند','ہلال (بڑھتا)','پہلی چوتھائی','بڑھتا ہوا چاند','پورا چاند','گھٹتا ہوا چاند','آخری چوتھائی','ہلال (گھٹتا)'],
+   ly:" نوری سال",km:" کلومیٹر",u:['ارب','ملین'],
+   r:["آپ کی پیدائش کے بعد روشنی اتنا فاصلہ طے کر چکی ہے۔","زمین نے آپ کو سورج کے گرد اتنا گھمایا۔","آپ کا دل اب تک اتنی بار دھڑک چکا ہے (72 فی منٹ)۔","کائنات کی عمر (13.8 ارب سال) میں آپ کا حصہ۔",d=>"آپ کی سالگرہ پر چاند اپنے چکر کے "+d+" ویں دن میں تھا۔"]}
+};
+const T = k => S[lang][k];
+const UR = [
+ ["کوارکس","تین کوارک گلوآنز سے جڑ کر پروٹون بناتے ہیں۔ اس سے چھوٹی کوئی چیز آج تک نہیں دیکھی گئی۔","آپ کے جسم کے ہر پروٹون میں 3 کوارک ہیں۔"],
+ ["ایٹم","ایک چھوٹا سا مرکزہ اور اس کے گرد الیکٹرانوں کا بادل۔ زیادہ تر حصہ خالی ہوتا ہے۔","آپ کے جسم میں تقریباً 7 × 10²⁷ ایٹم ہیں۔"],
+ ["ڈی این اے","دو لڑیاں مڑ کر دوہرا پیچ بناتی ہیں، چوڑائی تقریباً 2 نینو میٹر۔","آپ کا ڈی این اے کھولا جائے تو نظامِ شمسی کے آر پار دو بار پہنچ جائے۔"],
+ ["زندہ خلیہ","جھلی، مرکزہ اور چھوٹی چھوٹی مشینوں کا ہجوم۔","آپ تقریباً 30 ٹریلین خلیوں سے بنے ہیں۔"],
+ ["انسان","تقریباً ایک سے دو میٹر قد۔ یہی وہ پیمانہ ہے جس سے ہم باقی سب ناپتے ہیں۔","یہ آپ ہیں، پورے پیمانے کے بیچ میں۔"],
+ ["شہر","دسیوں کلومیٹر پھیلا ہوا، بلندی سے طیارے کی نظر میں۔","آپ کا شہر یہاں چند پکسلز کا ہے۔"],
+ ["زمین","12,742 کلومیٹر چوڑی۔ آج تک ہر انسان اسی سطح پر رہا ہے۔","آپ زمین کے ساتھ سورج کے گرد تقریباً 30 کلومیٹر فی سیکنڈ کی رفتار سے سفر کر رہے ہیں۔"],
+ ["نظامِ شمسی","سورج، آٹھ سیارے اور اربوں چھوٹے اجسام۔ روشنی کو اسے پار کرنے میں تقریباً 11 گھنٹے لگتے ہیں۔","وائجر 1 نے 40 سال سے زیادہ کے سفر کے بعد اسے چھوڑا۔"],
+ ["قریبی ستارے","سب سے قریبی ستارہ پراکسیما سینٹاری 4.2 نوری سال دور ہے، یعنی 40 کھرب کلومیٹر۔","آپ چند نوری سالوں کا محلہ دیکھ رہے ہیں۔"],
+ ["ملکی وے کہکشاں","سو سے چار سو ارب ستارے، تقریباً ایک لاکھ نوری سال میں پھیلے ہوئے۔","سورج ایک پرسکون بازو میں ہے، مرکز سے تقریباً 26,000 نوری سال دور۔"],
+ ["کائناتی جال","کہکشائیں ریشوں اور جھرمٹوں میں جمع ہیں اور بیچ میں بڑے خالی خلا ہیں۔","ہماری کہکشاں ایک دھاگے پر ایک ذرہ ہے۔"],
+ ["قابلِ مشاہدہ کائنات","تقریباً 93 ارب نوری سال چوڑی۔ اس سے آگے کی روشنی ابھی ہم تک نہیں پہنچی۔","ہمارا ہر ممکنہ ڈیٹا اسی دائرے کے اندر ہے۔"]
+].map(a=>({name:a[0],desc:a[1],you:a[2]}));
+const tr = L => lang==='ur' ? UR[LEVELS.indexOf(L)] : L;
+function labelTicks(){ document.querySelectorAll('.tick').forEach((b,i)=>b.textContent = tr(LEVELS[i]).name); }
+function applyLang(){
+  document.documentElement.lang = lang; document.body.classList.toggle('ur', lang==='ur');
+  $('t1').textContent=T('h1'); $('t2').textContent=T('p'); $('t3').textContent=T('bd'); $('go').textContent=T('go'); $('skip').textContent=T('skip');
+  $('ttl').textContent=T('ttl'); $('me').textContent=T('me'); $('fut').textContent=T('fut'); $('fh').textContent=T('futT');
+  $('lang').textContent=T('other'); $('langI').textContent=T('other'); playBtn.textContent = auto?T('pause'):T('play');
+  lastName=''; labelTicks(); buildCard(); renderFuture();
+}
+$('lang').onclick = $('langI').onclick = ()=>{ lang = lang==='en'?'ur':'en'; applyLang(); API.save(); };
+
+/* ---------- Birthday facts ---------- */
+let rows = [];
+function moonPhase(d){ const syn=29.530588853, ref=Date.UTC(2000,0,6,18,14), age=(((d-ref)/864e5)%syn+syn)%syn;
+  return {name:T('moon')[Math.floor((age/syn)*8+.5)%8], age:Math.floor(age)+1}; }
+const fmt = n => { const u=T('u'); return n>=1e9 ? (n/1e9).toFixed(1)+' '+u[0] : n>=1e6 ? (n/1e6).toFixed(1)+' '+u[1] : Math.round(n).toLocaleString(); };
+function buildCard(){
+  if(!bday){ $('card').innerHTML = '<h2>'+T('numbers')+'</h2><p style="color:var(--dim);font-size:.9rem">'+T('noB')+'</p>'; return; }
+  const born = new Date(bday+'T12:00:00Z'), days = Math.max(1,(Date.now()-born)/864e5), yrs = days/365.25, mp = moonPhase(born.getTime()), r = T('r');
+  rows = [[yrs.toFixed(1)+T('ly'), r[0]], [fmt(days*86400*29.78)+T('km'), r[1]], [fmt(days*24*60*72), r[2]],
+          [(yrs/13.8e9*100).toExponential(1)+' %', r[3]], [mp.name, r[4](mp.age)]];
+  $('card').innerHTML = '<h2>'+T('numbers')+'</h2><dl>'+rows.map(x=>'<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>').join('')+'</dl><button class="btn" id="shr" style="margin-top:1rem">'+T('save')+'</button>';
+  $('shr').onclick = shareImage;
+}
+$('me').onclick = ()=>{ $('future').classList.remove('open'); buildCard(); $('card').classList.toggle('open'); };
+
+/* ---------- Share image ---------- */
+function shareImage(){
+  const c = document.createElement('canvas'); c.width=1080; c.height=1350; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0,0,0,1350); g.addColorStop(0,'#0b1430'); g.addColorStop(1,'#060a14'); x.fillStyle=g; x.fillRect(0,0,1080,1350);
+  for(let i=0;i<140;i++){ x.fillStyle='rgba(255,255,255,'+(.2+Math.random()*.5)+')'; x.fillRect(Math.random()*1080,Math.random()*1350,2,2); }
+  const ur = lang==='ur'; x.direction = ur?'rtl':'ltr'; x.textAlign = ur?'right':'left'; const X = ur?1000:80;
+  const ff = ur ? '"Noto Naskh Arabic",Tahoma,serif' : 'Georgia,serif';
+  x.fillStyle='#ece7d8'; x.font='64px '+ff; x.fillText(T('shareTitle'),X,150);
+  let y=290; rows.forEach(r=>{ x.fillStyle='#f2b84b'; x.font='62px '+ff; x.fillText(r[0],X,y,920); x.fillStyle='#9aa3b5'; x.font='30px '+ff; x.fillText(r[1],X,y+50,920); y+=190; });
+  x.fillStyle='#ece7d8'; x.font='28px '+ff; x.fillText(T('shareFoot'),X,1290);
+  c.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='my-universe.png'; a.click(); });
+}
+
+/* ---------- Future time travel ---------- */
+const FUT = [
+ {y:0,lab:["Today","آج"],txt:["You are here. Every journey starts now.","آپ یہاں ہیں۔ ہر سفر آج سے شروع ہوتا ہے۔"]},
+ {y:35,lab:["+35 years","+35 سال"],txt:["Halley's Comet returns in 2061 and can be seen from Earth again.","ہیلی کا دم دار ستارہ 2061 میں دوبارہ نظر آئے گا۔"]},
+ {y:100,lab:["+100 years","+100 سال"],txt:["Light has travelled 100 more light-years from today.","آج کے بعد روشنی مزید 100 نوری سال آگے جا چکی ہوگی۔"]},
+ {y:1e6,lab:["+1 million years","+10 لاکھ سال"],txt:["The Moon is about 38 km farther away than today.","چاند آج سے تقریباً 38 کلومیٹر مزید دور ہوگا۔"]},
+ {y:1e9,lab:["+1 billion years","+1 ارب سال"],txt:["The Sun is brighter and hotter, and Earth's oceans are at risk. The Moon is 38,000 km farther.","سورج زیادہ گرم ہوگا اور زمین کے سمندر خطرے میں ہوں گے۔ چاند 38,000 کلومیٹر مزید دور ہوگا۔"]},
+ {y:4.5e9,lab:["+4.5 billion years","+4.5 ارب سال"],txt:["The Milky Way is expected to merge with the Andromeda galaxy.","ہماری کہکشاں کا اینڈرومیڈا کہکشاں سے ملاپ متوقع ہے۔"]},
+ {y:5e9,lab:["+5 billion years","+5 ارب سال"],txt:["The Sun swells into a red giant.","سورج پھول کر سرخ دیو بن جائے گا۔"]},
+ {y:1e14,lab:["+100 trillion years","+100 کھرب سال"],txt:["The last stars fade. The universe turns dark and cold.","آخری ستارے بجھ جائیں گے اور کائنات تاریک اور ٹھنڈی ہو جائے گی۔"]}
+];
+const FPS = [
+ {p:["Our planet is getting hotter and dirtier. Water, food and land are running low.","ہماری زمین گرم اور گندی ہو رہی ہے۔ پانی، خوراک اور زمین کم پڑ رہی ہے۔"],
+  s:["Use clean energy, save forests and rivers, learn more, and work together.","صاف توانائی استعمال کریں، جنگلات اور دریاؤں کو بچائیں، زیادہ سیکھیں، اور مل کر کام کریں۔"]},
+ {p:["Seas rise, it gets hotter, and there is less water. About 10 billion people need food.","سمندر اوپر آئیں گے، گرمی بڑھے گی اور پانی کم ہوگا۔ تقریباً 10 ارب لوگوں کو کھانا چاہیے ہوگا۔"],
+  s:["Make power from the sun, wind and atoms. Grow food with less water. Clean and reuse water.","سورج، ہوا اور ایٹم سے بجلی بنائیں۔ کم پانی سے فصل اگائیں۔ پانی صاف کر کے دوبارہ استعمال کریں۔"]},
+ {p:["Earth is our only home. A big rock from space or a bad disease could hurt everyone.","زمین ہمارا ایک ہی گھر ہے۔ خلا سے آنے والا بڑا پتھر یا کوئی بری بیماری سب کو نقصان پہنچا سکتی ہے۔"],
+  s:["Watch the sky and push dangerous rocks away. Get ready for diseases. Build small towns on the Moon or Mars as a backup.","آسمان پر نظر رکھیں اور خطرناک پتھروں کو دور دھکیلیں۔ بیماریوں کے لیے تیار رہیں۔ چاند یا مریخ پر چھوٹی بستیاں بنائیں تاکہ متبادل ہو۔"]},
+ {p:["Wars or disasters can destroy what we know and the animals and plants we love.","جنگیں یا آفتیں ہمارا علم اور ہمارے پیارے جانور اور پودے ختم کر سکتی ہیں۔"],
+  s:["Keep our books and knowledge in many places. Protect nature. Live on more than one world.","اپنی کتابیں اور علم کئی جگہ رکھیں۔ قدرت کو بچائیں۔ ایک سے زیادہ دنیاؤں میں رہیں۔"]},
+ {p:["The Sun gets stronger and may dry up Earth's oceans. Life will be very hard.","سورج زیادہ طاقتور ہو جائے گا اور زمین کے سمندر سکھا سکتا ہے۔ زندگی بہت مشکل ہو جائے گی۔"],
+  s:["Put a big shade in space to block some sunlight, or move to space homes and farther, cooler places.","خلا میں ایک بڑا سایہ لگا کر کچھ دھوپ روکیں، یا خلائی گھروں اور دور ٹھنڈی جگہوں پر چلے جائیں۔"]},
+ {p:["Two galaxies join and the night sky changes. Stars will almost never crash into each other.","دو کہکشائیں مل جائیں گی اور رات کا آسمان بدل جائے گا۔ ستارے آپس میں شاید ہی ٹکرائیں گے۔"],
+  s:["By then, people may already live near other stars, so we don't depend on one place.","تب تک لوگ شاید دوسرے ستاروں کے پاس رہ رہے ہوں، تاکہ ہم ایک ہی جگہ پر بھروسا نہ کریں۔"]},
+ {p:["The Sun grows huge, and our Solar System is no longer a safe home.","سورج بہت بڑا ہو جائے گا، اور ہمارا نظامِ شمسی اب محفوظ گھر نہیں رہے گا۔"],
+  s:["Make new homes near stars that live a very long time.","ایسے ستاروں کے پاس نئے گھر بنائیں جو بہت لمبے عرصے تک جیتے ہیں۔"]},
+ {p:["The last stars go out. There is no more energy to use.","آخری ستارے بجھ جائیں گے۔ استعمال کے لیے توانائی نہیں بچے گی۔"],
+  s:["Small red stars shine for trillions of years, so use their light wisely. After that, nobody knows yet.","چھوٹے سرخ ستارے کھربوں سال چمکتے ہیں، اس لیے ان کی روشنی سمجھداری سے استعمال کریں۔ اس کے بعد کیا ہوگا، ابھی کسی کو معلوم نہیں۔"]}
+];
+const TINTS = ['transparent','transparent','transparent','transparent','transparent','rgba(150,100,255,.14)','rgba(255,70,20,.24)','rgba(0,0,0,.72)'];
+function renderFuture(){
+  const i = +$('fr').value, F = FUT[i], k = lang==='ur'?1:0;
+  $('fl').textContent = F.lab[k]; $('ft').textContent = F.txt[k]; $('tint').style.background = $('future').classList.contains('open') ? TINTS[i] : 'transparent';
+  const Q = FPS[i];
+  $('fprob').innerHTML = '<b></b><span></span>'; $('fprob').firstChild.textContent = T('prob'); $('fprob').lastChild.textContent = Q.p[k];
+  $('fsol').innerHTML = '<b></b><span></span>'; $('fsol').firstChild.textContent = T('sol'); $('fsol').lastChild.textContent = Q.s[k];
+  $('fnote').textContent = T('fnote');
+  $('fp').textContent = (bday && F.y<=100) ? T('fp')((Date.now()-new Date(bday+'T12:00:00Z'))/31557600000 + F.y) : '';
+}
+$('fr').oninput = renderFuture;
+$('fut').onclick = ()=>{ $('card').classList.remove('open'); $('future').classList.toggle('open'); renderFuture(); };
+
+/* ---------- Start ---------- */
+$('bday').max = new Date().toISOString().slice(0,10);
+function start(){ $('intro').classList.add('hide'); $('hud').classList.add('on'); }
+$('form').onsubmit = e=>{ e.preventDefault(); bday = $('bday').value; API.save(); buildCard(); $('card').classList.add('open'); start(); setTimeout(()=>{ auto=false; target=MIN+4; },300); };
+$('skip').onclick = start;
+
+/* ---------- Backend: Express + SQLite (see server.js). Fails silently if no server is running. ---------- */
+const API = {
+  id: null,
+  async req(method, path, body){
+    try{ const r = await fetch('/api'+path, {method, headers:{'Content-Type':'application/json'}, body: body?JSON.stringify(body):undefined}); return r.ok ? await r.json() : null; }
+    catch(e){ return null; }
+  },
+  async save(){
+    const b = {birthday: bday, lang};
+    if(this.id && await this.req('PUT','/visitors/'+this.id, b)) return;
+    const v = await this.req('POST','/visitors', b);
+    if(v){ this.id = v.id; try{ localStorage.setItem('uz_id', v.id); }catch(e){} }
+  },
+  async restore(){
+    try{ this.id = localStorage.getItem('uz_id'); }catch(e){}
+    if(!this.id) return;
+    const v = await this.req('GET','/visitors/'+this.id);
+    if(!v){ this.id = null; return; }
+    if(v.birthday){ bday = v.birthday; $('bday').value = v.birthday; }
+    if(v.lang && v.lang !== lang) lang = v.lang;
+    applyLang();
+  }
+};
+applyLang();
+API.restore();
+requestAnimationFrame(frame);
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---------- 3D intro background: spiral galaxy wrapped in volumetric nebula clouds ---------- */
+(function(){
+  const intro = document.getElementById('intro'), cvs = document.getElementById('bg3d');
+  if(!window.THREE || !cvs) return;
+  let renderer;
+  try{ renderer = new THREE.WebGLRenderer({canvas:cvs, antialias:true, alpha:true}); }catch(e){ return; }
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(55, 1, .1, 4000);
+
+  let seed = 2024; const rnd = ()=>{ seed = (seed*16807)%2147483647; return (seed-1)/2147483646; };
+  const gauss = ()=> (rnd()+rnd()+rnd()+rnd()-2)/2;
+
+  // soft round point sprite
+  const dot = document.createElement('canvas'); dot.width = dot.height = 64;
+  { const x = dot.getContext('2d'), g = x.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.25,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0,0,64,64); }
+  const dotTex = new THREE.CanvasTexture(dot);
+
+  // wispy gas-cloud textures: many overlapping soft blobs, a few variants
+  function cloudTex(){
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    x.globalCompositeOperation = 'lighter';
+    for(let i=0;i<26;i++){
+      const a = rnd()*6.283, d = Math.pow(rnd(),.8)*88, bx = 128+Math.cos(a)*d, by = 128+Math.sin(a)*d*.8, rad = 22+rnd()*52;
+      const g = x.createRadialGradient(bx,by,0,bx,by,rad);
+      g.addColorStop(0,'rgba(255,255,255,'+(.10+rnd()*.14)+')'); g.addColorStop(1,'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(bx-rad,by-rad,rad*2,rad*2);
+    }
+    // fade the edges so no square outline ever shows
+    x.globalCompositeOperation = 'destination-in';
+    const m = x.createRadialGradient(128,128,40,128,128,128); m.addColorStop(0,'#fff'); m.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle = m; x.fillRect(0,0,256,256);
+    return new THREE.CanvasTexture(c);
+  }
+  const cloudTexes = [cloudTex(),cloudTex(),cloudTex(),cloudTex()];
+
+  const holder = new THREE.Group();
+  holder.rotation.x = .95; holder.rotation.z = -.35;
+  scene.add(holder);
+
+  // --- galaxy stars ---
+  const N = 14000, ARMS = 3, RAD = 60;
+  const pos = new Float32Array(N*3), col = new Float32Array(N*3);
+  const inner = new THREE.Color('#ffd9a0'), outer = new THREE.Color('#7fb0ff'), c = new THREE.Color();
+  for(let i=0;i<N;i++){
+    const r = Math.pow(rnd(), 1.7) * RAD, a = (i%ARMS)/ARMS*Math.PI*2 + r*.11, sp = .5 + r*.06;
+    pos.set([Math.cos(a)*r + gauss()*sp*2.2, gauss()*sp*(r<8 ? 2.2 : .9), Math.sin(a)*r + gauss()*sp*2.2], i*3);
+    c.copy(inner).lerp(outer, Math.min(1, r/RAD*1.15)); c.offsetHSL(0,0,(rnd()-.5)*.15); col.set([c.r,c.g,c.b], i*3);
+  }
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.BufferAttribute(pos,3)); gg.setAttribute('color', new THREE.BufferAttribute(col,3));
+  const galaxy = new THREE.Points(gg, new THREE.PointsMaterial({size:1.3, map:dotTex, vertexColors:true, transparent:true, opacity:.95,
+    depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:true}));
+  holder.add(galaxy);
+
+  // --- nebula clouds along the arms (the 3D depth comes from parallax between these layers) ---
+  const pal = ['#ff9a50','#d6489a','#7a4fe0','#3f7ee8','#38b7b0'];
+  const clouds = [];
+  for(let i=0;i<46;i++){
+    const r = 6 + Math.pow(rnd(),.9)*RAD*.95, a = (i%ARMS)/ARMS*Math.PI*2 + r*.11 + gauss()*.35;
+    const k = Math.min(1, r/RAD), cc = new THREE.Color(pal[Math.min(4, Math.floor(k*4.2 + rnd()*1.3))]);
+    const m = new THREE.SpriteMaterial({map:cloudTexes[i%4], color:cc, transparent:true, opacity:.10 + rnd()*.14,
+      depthWrite:false, blending:THREE.AdditiveBlending, rotation:rnd()*6.283});
+    const sp = new THREE.Sprite(m), sz = 22 + rnd()*34;
+    sp.scale.set(sz, sz, 1); sp.position.set(Math.cos(a)*r + gauss()*3, gauss()*4, Math.sin(a)*r + gauss()*3);
+    sp.userData.spin = (rnd()-.5)*.06; holder.add(sp); clouds.push(m);
+  }
+  // large dim halo of gas behind the whole galaxy
+  for(let i=0;i<5;i++){
+    const m = new THREE.SpriteMaterial({map:cloudTexes[i%4], color:new THREE.Color(pal[(i*2)%5]), transparent:true, opacity:.10,
+      depthWrite:false, blending:THREE.AdditiveBlending, rotation:rnd()*6.283});
+    const sp = new THREE.Sprite(m), sz = 150 + rnd()*90; sp.scale.set(sz, sz, 1);
+    sp.position.set(gauss()*30, gauss()*10, gauss()*30 - 20); holder.add(sp);
+  }
+
+  // glowing core
+  const coreMat = new THREE.SpriteMaterial({map:dotTex, color:0xffd27a, transparent:true, opacity:.9, depthWrite:false, blending:THREE.AdditiveBlending});
+  const core = new THREE.Sprite(coreMat); core.scale.set(28,28,1); holder.add(core);
+
+  // --- distant stars ---
+  const M = 2200, sp2 = new Float32Array(M*3), sc2 = new Float32Array(M*3), t = new THREE.Color();
+  for(let i=0;i<M;i++){
+    const u = rnd()*2-1, th = rnd()*6.283, d = 500 + rnd()*1500, q = Math.sqrt(1-u*u);
+    sp2.set([q*Math.cos(th)*d, u*d, q*Math.sin(th)*d], i*3);
+    t.setHSL(.58 + rnd()*.12, .5*rnd(), .65 + rnd()*.35); sc2.set([t.r,t.g,t.b], i*3);
+  }
+  const sgm = new THREE.BufferGeometry();
+  sgm.setAttribute('position', new THREE.BufferAttribute(sp2,3)); sgm.setAttribute('color', new THREE.BufferAttribute(sc2,3));
+  const stars = new THREE.Points(sgm, new THREE.PointsMaterial({size:7, map:dotTex, vertexColors:true, transparent:true, opacity:.9,
+    depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:true}));
+  scene.add(stars);
+
+  function size(){
+    const W = innerWidth, H = innerHeight, wide = W/H > 1.1;
+    renderer.setSize(W, H, false); cam.aspect = W/H; cam.updateProjectionMatrix();
+    holder.position.set(wide ? 26 : 0, wide ? -4 : -8, -120);
+  }
+  addEventListener('resize', size); size();
+
+  let mx = 0, my = 0, px = 0, py = 0;
+  addEventListener('pointermove', e=>{ mx = e.clientX/innerWidth*2-1; my = e.clientY/innerHeight*2-1; }, {passive:true});
+
+  let raf = 0, stopAt = 0, last = performance.now(), run = true;
+  function loop(now){
+    if(!run) return;
+    const dt = Math.min(.05, (now-last)/1000); last = now;
+    if(!reduce){
+      holder.rotation.y += dt*.06;
+      stars.rotation.y -= dt*.004;
+      core.material.opacity = .82 + Math.sin(now/1400)*.08;
+      holder.position.z = -120 + Math.sin(now/9000)*14;
+    }
+    px += (mx-px)*.04; py += (my-py)*.04;
+    cam.position.set(px*7, -py*4, 0); cam.lookAt(holder.position.x*.35, holder.position.y*.35, -120);
+    renderer.render(scene, cam);
+    if(intro.classList.contains('hide')){
+      if(!stopAt) stopAt = now;
+      if(now - stopAt > 1100){ dispose(); return; }
+    }
+    raf = requestAnimationFrame(loop);
+  }
+  function dispose(){
+    run = false; cancelAnimationFrame(raf);
+    gg.dispose(); sgm.dispose(); dotTex.dispose(); cloudTexes.forEach(x=>x.dispose());
+    galaxy.material.dispose(); stars.material.dispose(); coreMat.dispose(); clouds.forEach(m=>m.dispose());
+    renderer.dispose(); removeEventListener('resize', size); cvs.remove();
+  }
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden){ run = false; cancelAnimationFrame(raf); }
+    else if(!run && cvs.isConnected){ run = true; last = performance.now(); raf = requestAnimationFrame(loop); }
+  });
+  raf = requestAnimationFrame(loop);
+})();
+</script>
+<div id="ov"><button class="btn" id="ovx">Back to zoom</button><iframe id="ovf" title="Your life in 3D"></iframe></div>
+<script type="text/template" id="v3d"><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your life in 3D: light, distance, moon, heartbeat</title>
+<style>
+  :root{--ink:#060a14;--bone:#ece7d8;--dim:#9aa3b5;--gold:#f2b84b;--panel:rgba(10,15,28,.78);
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:var(--ink);color:var(--bone);font-family:var(--sans);overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
+    padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px))}
+  #ui>*{pointer-events:auto}
+  #top{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+  .tabs{display:flex;gap:.4rem;flex-wrap:wrap}
+  button,input{font:inherit;color:inherit}
+  .tab{background:var(--panel);border:1px solid rgba(236,231,216,.2);border-radius:999px;padding:.5rem 1rem;cursor:pointer;font-size:.9rem;backdrop-filter:blur(8px)}
+  .tab.on{background:var(--gold);color:#1a1204;border-color:var(--gold);font-weight:600}
+  label{font-size:.8rem;color:var(--dim);display:flex;gap:.5rem;align-items:center}
+  input[type=date]{background:rgba(255,255,255,.07);border:1px solid rgba(236,231,216,.25);border-radius:6px;padding:.4rem .6rem;color-scheme:dark}
+  #info{background:var(--panel);backdrop-filter:blur(8px);border:1px solid rgba(236,231,216,.14);border-radius:12px;padding:1rem 1.2rem;max-width:30rem}
+  #big{font-family:var(--serif);font-size:clamp(1.8rem,6vw,2.8rem);color:var(--gold);line-height:1.05}
+  #cap{margin-top:.5rem;color:var(--dim);line-height:1.5;font-size:.95rem}
+  #hint{font-size:.75rem;color:var(--dim);margin-top:.5rem}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D display of your light-years, distance travelled, moon phase and heartbeats"></canvas>
+<div id="ui">
+  <div id="top">
+    <div class="tabs" id="tabs"></div>
+    <label>Birthday <input type="date" id="bday" value="2000-01-01"></label>
+  </div>
+  <div id="info"><div id="big"></div><p id="cap"></p><p id="hint">Drag to rotate · scroll or pinch to zoom</p></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+<script>
+/*SHARED*/
+const $ = id => document.getElementById(id);
+const cv = $('c');
+const renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(50,1,.1,2000);
+function resize(){ renderer.setSize(innerWidth,innerHeight,false); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize',resize); resize();
+
+/* lights + stars */
+scene.add(new THREE.AmbientLight(0xffffff,.28));
+const sun = new THREE.DirectionalLight(0xffffff,1.1); scene.add(sun);
+const sp=[]; for(let i=0;i<1500;i++){ const a=Math.random()*6.283,b=Math.acos(2*Math.random()-1),r=300+Math.random()*300;
+  sp.push(r*Math.sin(b)*Math.cos(a),r*Math.cos(b),r*Math.sin(b)*Math.sin(a)); }
+const sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.4,sizeAttenuation:false})));
+
+/* helpers */
+function label(text,color='#ece7d8'){ const c=document.createElement('canvas'); c.width=320; c.height=64; const x=c.getContext('2d');
+  x.font='28px Georgia,serif'; x.fillStyle=color; x.textAlign='center'; x.fillText(text,160,40);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false})); s.scale.set(5,1,1); return s; }
+const glowMat = c => new THREE.MeshBasicMaterial({color:c});
+function ball(r,c,x=0,y=0,z=0){ const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),glowMat(c)); m.position.set(x,y,z); return m; }
+
+const G = {light:new THREE.Group(), dist:new THREE.Group(), moon:new THREE.Group(), heart:new THREE.Group(), globe:new THREE.Group()};
+Object.values(G).forEach(g=>scene.add(g));
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,48,32),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(makeNebula(2048,1024,11,true)),side:THREE.BackSide,depthWrite:false,color:0xcccccc})); sky.renderOrder=-1; scene.add(sky);
+let earthTex,cloudTex,earthMesh,cloudMesh;
+function addGlobe(){
+  if(!earthTex){ earthTex=new THREE.CanvasTexture(makeEarth(1024,512)); cloudTex=new THREE.CanvasTexture(makeClouds(1024,512)); }
+  const tilt=new THREE.Group(); tilt.rotation.z=.41;
+  earthMesh=new THREE.Mesh(new THREE.SphereGeometry(4,64,48),new THREE.MeshStandardMaterial({map:earthTex,roughness:.85}));
+  cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(4.06,64,48),new THREE.MeshStandardMaterial({map:cloudTex,transparent:true,depthWrite:false,roughness:1}));
+  tilt.add(earthMesh,cloudMesh); G.globe.add(tilt);
+  const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d'), g=x.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,'rgba(80,150,255,0)'); g.addColorStop(.73,'rgba(80,150,255,0)'); g.addColorStop(.77,'rgba(110,180,255,.6)'); g.addColorStop(1,'rgba(80,150,255,0)'); x.fillStyle=g; x.fillRect(0,0,256,256);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})); sp.scale.set(10.9,10.9,1); G.globe.add(sp);
+}
+
+/* data */
+const SYN=29.530588853, PHASES=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
+let D={}, pulseBall, moonMesh, heartMesh, ecg, ecgPts, earthTop;
+const fmt = n => n>=1e9 ? (n/1e9).toFixed(1)+' billion' : n>=1e6 ? (n/1e6).toFixed(1)+' million' : Math.round(n).toLocaleString();
+
+function moonTex(){ const c=document.createElement('canvas'); c.width=512; c.height=256; const x=c.getContext('2d');
+  x.fillStyle='#b9b6ae'; x.fillRect(0,0,512,256);
+  for(let i=0;i<70;i++){ x.fillStyle='rgba(70,70,75,'+(.1+Math.random()*.25)+')'; x.beginPath(); x.arc(Math.random()*512,Math.random()*256,6+Math.random()*34,0,6.283); x.fill(); }
+  for(let i=0;i<260;i++){ const px=Math.random()*512,py=Math.random()*256,r=2+Math.random()*9;
+    x.strokeStyle='rgba(50,50,55,.5)'; x.lineWidth=1.2; x.beginPath(); x.arc(px,py,r,0,6.283); x.stroke();
+    x.fillStyle='rgba(235,232,225,.18)'; x.beginPath(); x.arc(px-1,py-1,r*.6,0,6.283); x.fill(); }
+  return new THREE.CanvasTexture(c); }
+
+function heartShape(){ const s=new THREE.Shape(); s.moveTo(0,-2.2);
+  s.bezierCurveTo(-1,-1.3,-3.2,-.4,-3.2,1.2); s.bezierCurveTo(-3.2,2.6,-1.4,3.2,0,1.8);
+  s.bezierCurveTo(1.4,3.2,3.2,2.6,3.2,1.2); s.bezierCurveTo(3.2,-.4,1,-1.3,0,-2.2); return s; }
+
+function clear(g){ while(g.children.length) g.remove(g.children[0]); }
+function build(){
+  const born = new Date($('bday').value+'T12:00:00Z'); if(isNaN(born)) return;
+  const days = Math.max(1,(Date.now()-born)/864e5), yrs = days/365.25;
+  const age = (((born-Date.UTC(2000,0,6,18,14))/864e5)%SYN+SYN)%SYN;
+  D = {born, days, yrs, km:days*86400*29.78, beats0:days*1440*72, frac:age/SYN, phase:PHASES[Math.floor(age/SYN*8+.5)%8], mday:Math.floor(age)+1};
+  Object.values(G).forEach(clear);
+
+  /* LIGHT: a beam from Earth, one tick per year */
+  const L=16, x0=-8, unit=L/Math.max(yrs,.5);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,L,8),glowMat(0xffe3a6)); beam.rotation.z=Math.PI/2; beam.position.x=x0+L/2; G.light.add(beam);
+  const halo=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,L,12),new THREE.MeshBasicMaterial({color:0xf2b84b,transparent:true,opacity:.18})); halo.rotation.z=Math.PI/2; halo.position.x=x0+L/2; G.light.add(halo);
+  G.light.add(ball(.45,0x4f8cff,x0,0,0));
+  const step = yrs>60?10:yrs>25?5:1;
+  for(let k=step;k<=yrs;k+=step) G.light.add(ball(.07,0xffffff,x0+k*unit,0,0));
+  const stars=[['Proxima',4.2],['Sirius',8.6],['Vega',25]];
+  stars.forEach(([n,d],i)=>{ if(d<=yrs){ G.light.add(ball(.2,0xffd27a,x0+d*unit,0,0)); const l=label(n+' · '+d+' ly','#ffd27a'); l.position.set(x0+d*unit,1.1+(i%2)*.6,0); G.light.add(l); } });
+  let l=label('Your birth'); l.position.set(x0,-1.2,0); G.light.add(l);
+  l=label('Light today'); l.position.set(x0+L,-1.2,0); G.light.add(l);
+  pulseBall=ball(.22,0xffffff,x0,0,0); G.light.add(pulseBall); pulseBall.userData={x0,L};
+
+  /* DISTANCE: the Earth's path around the Sun, one helix turn per year */
+  const N=Math.min(14000,Math.floor(yrs*140)+2), pts=[], H=10, R=8;
+  for(let i=0;i<=N;i++){ const u=i/N, a=u*yrs*6.2832; pts.push(new THREE.Vector3(R*Math.cos(a),u*H,R*Math.sin(a))); }
+  G.dist.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xf2b84b})));
+  const ax=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,H,8),glowMat(0xffd27a)); ax.position.y=H/2; G.dist.add(ax);
+  G.dist.add(ball(.9,0xffc24d,0,H,0)); G.dist.add(ball(.9,0xffc24d,0,0,0));
+  earthTop=ball(.5,0x4f8cff,pts[N].x,pts[N].y,pts[N].z); G.dist.add(earthTop);
+  const bp=pts[0]; G.dist.add(ball(.3,0xffffff,bp.x,bp.y,bp.z));
+  l=label('Your birth'); l.position.set(bp.x+2.5,-.8,bp.z); G.dist.add(l);
+  l=label('Today'); l.position.set(pts[N].x,H+1.6,pts[N].z); G.dist.add(l);
+  l=label('The Sun'); l.position.set(0,-1.6,0); G.dist.add(l);
+
+  /* MOON */
+  moonMesh=new THREE.Mesh(new THREE.SphereGeometry(3,64,48),new THREE.MeshStandardMaterial({map:moonTex(),roughness:1})); G.moon.add(moonMesh);
+
+  addGlobe();
+
+  /* HEARTBEAT */
+  heartMesh=new THREE.Mesh(new THREE.ExtrudeGeometry(heartShape(),{depth:1.6,bevelEnabled:true,bevelThickness:.9,bevelSize:.9,bevelSegments:10,curveSegments:32}),
+    new THREE.MeshStandardMaterial({color:0xd8344a,emissive:0x5a0714,roughness:.35,metalness:.1}));
+  heartMesh.position.z=-.8; const hh=new THREE.Group(); hh.add(heartMesh); hh.position.y=2.2; hh.name='h'; G.heart.add(hh);
+  ecgPts=[]; for(let i=0;i<120;i++) ecgPts.push(new THREE.Vector3(-9+i*18/119,-4,0));
+  ecg=new THREE.Line(new THREE.BufferGeometry().setFromPoints(ecgPts),new THREE.LineBasicMaterial({color:0x7dff9a})); G.heart.add(ecg);
+  setView(view,true);
+}
+
+/* heartbeat curve: lub-dub then rest */
+const bump=(p,c,w)=>Math.exp(-Math.pow((p-c)/w,2));
+const pulse = p => bump(p,.06,.05)+.55*bump(p,.26,.06);
+const ecgY = p => .35*bump(p,.1,.035) - .5*bump(p,.27,.012) + 2.2*bump(p,.3,.011) - .7*bump(p,.33,.012) + .6*bump(p,.5,.05);
+
+/* views */
+const VIEWS = {
+  light:{tab:'Light-years', tgt:[0,0,0], dist:24, th:.5, ph:1.25, spin:.05,
+    big:()=>D.yrs.toFixed(1)+' light-years', cap:()=>'Since the day you were born, light has travelled this far. Each dot on the beam is one year. Stars you have already "passed" are marked.'},
+  dist:{tab:'Distance', tgt:[0,5,0], dist:30, th:.6, ph:1.15, spin:.08,
+    big:()=>fmt(D.km)+' km', cap:()=>'How far Earth has carried you around the Sun, relative to the Sun. Each turn of the spiral is one year, about '+Math.round(D.yrs)+' turns in your life so far.'},
+  moon:{tab:'Moon', tgt:[0,0,0], dist:10, th:0, ph:Math.PI/2, spin:0,
+    big:()=>D.phase, cap:()=>'The Moon on your birthday, day '+D.mday+' of its 29.5-day cycle. The light falls exactly as it did on that day.'},
+  heart:{tab:'Heartbeat', tgt:[0,.5,0], dist:17, th:0, ph:Math.PI/2, spin:0,
+    big:()=>'', cap:()=>'Beats since birth at an average of 72 per minute. Watch the heart and its trace.'},
+  globe:{tab:'Globe', tgt:[0,0,0], dist:13, th:.5, ph:1.3, spin:.03,
+    big:()=>Math.round(D.days).toLocaleString('en-US')+' spins', cap:()=>'Earth has turned on its axis about this many times since the day you were born. Drag to turn the globe.'}
+};
+let view='light', cx={tgt:new THREE.Vector3(0,0,0),dist:24,th:.5,ph:1.25}, goal={}, drag=false;
+const tabs=$('tabs');
+Object.keys(VIEWS).forEach(k=>{ const b=document.createElement('button'); b.className='tab'; b.textContent=VIEWS[k].tab; b.dataset.k=k; b.onclick=()=>setView(k); tabs.appendChild(b); });
+function setView(k,keep){
+  view=k; const V=VIEWS[k];
+  Object.entries(G).forEach(([n,g])=>g.visible=(n===k));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.k===k));
+  goal={tgt:new THREE.Vector3(...V.tgt),dist:V.dist,th:V.th,ph:V.ph};
+  $('cap').textContent=D.yrs?V.cap():''; if(k!=='heart') $('big').textContent=D.yrs?V.big():'';
+  if(k==='moon'){ const th=D.frac*Math.PI*2; sun.position.set(Math.sin(th),0,-Math.cos(th)).multiplyScalar(30); }
+  else sun.position.set(14,18,16);
+}
+
+/* controls */
+let px=0,py=0;
+cv.addEventListener('pointerdown',e=>{ drag=true; px=e.clientX; py=e.clientY; cv.setPointerCapture(e.pointerId); cv.style.cursor='grabbing'; });
+cv.addEventListener('pointerup',()=>{ drag=false; cv.style.cursor='grab'; });
+cv.addEventListener('pointermove',e=>{ if(!drag) return; goal.th-=(e.clientX-px)*.007; goal.ph=Math.max(.2,Math.min(2.9,goal.ph-(e.clientY-py)*.007)); px=e.clientX; py=e.clientY; });
+cv.addEventListener('wheel',e=>{ goal.dist=Math.max(5,Math.min(60,goal.dist*(1+e.deltaY*.001))); },{passive:true});
+let pinch=0;
+cv.addEventListener('touchmove',e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); if(pinch) goal.dist=Math.max(5,Math.min(60,goal.dist*pinch/d)); pinch=d; } },{passive:true});
+cv.addEventListener('touchend',()=>pinch=0);
+$('bday').onchange=build;
+
+/* loop */
+const t0=performance.now();
+function frame(now){
+  const t=(now-t0)/1000, V=VIEWS[view];
+  if(!drag && V.spin) goal.th+=V.spin*.016;
+  cx.tgt.lerp(goal.tgt,.08); ['dist','th','ph'].forEach(k=>cx[k]+=(goal[k]-cx[k])*.08);
+  cam.position.set(cx.tgt.x+cx.dist*Math.sin(cx.ph)*Math.sin(cx.th), cx.tgt.y+cx.dist*Math.cos(cx.ph), cx.tgt.z+cx.dist*Math.sin(cx.ph)*Math.cos(cx.th));
+  cam.lookAt(cx.tgt);
+  if(D.yrs){
+    if(view==='light'){ const u=(t*.12)%1; pulseBall.position.x=pulseBall.userData.x0+u*pulseBall.userData.L; }
+    if(view==='dist'){ G.dist.rotation.y=t*.05; }
+    if(view==='moon'){ moonMesh.rotation.y=t*.02; }
+    if(view==='globe'){ earthMesh.rotation.y=t*.08; cloudMesh.rotation.y=t*.1; }
+    if(view==='heart'){
+      const bpm=72, p=(t*bpm/60)%1, s=1+.14*pulse(p); const h=G.heart.getObjectByName('h'); h.scale.set(s,s,s); h.rotation.y=Math.sin(t*.4)*.5;
+      const arr=ecg.geometry.attributes.position;
+      for(let i=0;i<120;i++){ const x=-9+i*18/119, ph=(((t*bpm/60)-(x+9)*.09)%1+1)%1; arr.setY(i,-4+ecgY(ph)*.9); }
+      arr.needsUpdate=true;
+      $('big').textContent=Math.floor(D.beats0+t*bpm/60).toLocaleString('en-US')+' beats';
+    }
+  }
+  renderer.render(scene,cam); requestAnimationFrame(frame);
+}
+build(); requestAnimationFrame(frame);
+<\/script>
+</body>
+</html>
+</script>
+<script>
+$('d3').onclick=()=>{ const src=document.getElementById('v3d').textContent.replace(/<\\\/script/g,'<\/script').replace('/*SHARED*/',()=>SHARED);
+  $('ovf').srcdoc=src.replace('value="2000-01-01"','value="'+(bday||'2000-01-01')+'"'); $('ov').classList.add('open'); auto=false; };
+$('ovx').onclick=()=>{ $('ov').classList.remove('open'); $('ovf').srcdoc=''; };
+</script>
+</body>
+</html>
